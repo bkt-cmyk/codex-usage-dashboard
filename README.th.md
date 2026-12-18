@@ -1,179 +1,151 @@
-# Codex Usage Dashboard
+# AI Usage Dashboard (Claude + Codex)
 
 [English](README.md) | **ภาษาไทย**
 
-Dashboard แบบ self-hosted บน Discord Components V2 สำหรับดู usage ของ OpenAI Codex โดยอ่านข้อมูลผ่าน [Hermes Agent](https://github.com/NousResearch/hermes-agent) ที่ติดตั้งอยู่ แล้วอัปเดตข้อความที่ปักหมุดไว้ข้อความเดียว
+ข้อความ Discord ข้อความเดียวที่บอกว่าใช้แพ็กเกจ **Claude** และ **OpenAI Codex** ไปแล้วเท่าไร ทั้งรอบ **session** (5 ชั่วโมง) และรอบ **สัปดาห์** อัปเดตเองทุก 5 นาที
 
-## ภาพตัวอย่าง
+- อ่าน usage จาก `claude` และ `codex` CLI ที่ล็อกอินไว้ในเครื่อง ไม่ใช้คุกกี้เบราว์เซอร์ ไม่ scrape และไม่พึ่ง Hermes
+- ส่งเข้า Discord ผ่าน **webhook** ไม่ต้องมีบอต ไม่ต้องให้สิทธิ์เซิร์ฟเวอร์
+- ไม่เก็บข้อมูล มีแค่ ID ของข้อความใน `.env` ส่วนค่าล่าสุดที่อ่านได้อยู่ในหน่วยความจำ
+- ไม่มี dependency ตอนรัน ใช้แค่ Node.js 22.13 ขึ้นไป
 
-### Dashboard หลัก
+## หน้าตา
 
-![ภาพจำลอง dashboard ด้วยข้อมูลสมมติ ไม่ใช่ screenshot จาก Discord](docs/previews/dashboard-example.png)
+```
+📊 AI Usage
+──────────────
+✅ Codex · Pro
+Session (5h) 🟢 ████░░░░░░░░░░░ 23.5% used
+  Resets in 52 minutes · 18 December 2026 15:38
+Weekly 🟢 █████████░░░░░░ 61% used
+  Resets in 3 days · 21 December 2026 14:38
+──────────────
+⚠️ Claude
+Session (5h) 🟢 █░░░░░░░░░░░░░░ 8% used
+Weekly 🟡 █████████████░░ 85% used
+  ⚠️ claude /usage did not finish in time. Showing values from 5 minutes ago.
+──────────────
+Updated 1 minute ago · every 5 minutes · v2.0.0
+```
 
-**ภาพจำลอง ไม่ใช่ screenshot จาก Discord** ค่าตัวเลขและวันที่ทั้งหมดเป็นข้อมูลสมมติ รูปแบบที่ Discord แสดงจริงและเวลาที่แปลตามผู้ใช้อาจต่างออกไป ตัวเลือก Provider ส่วน quota และปุ่ม Refresh/History อ้างอิง UI ปัจจุบัน
+เวลารีเซ็ตใช้ timestamp ของ Discord ทุกคนจึงเห็นเป็นเวลาท้องถิ่นของตัวเอง แถบสีด้านข้างเป็นสีเหลืองเมื่อถึง 70% และสีแดงเมื่อถึง 90% ข้อความในการ์ดเป็นภาษาอังกฤษ
 
-### ประวัติรายสัปดาห์
+ถ้ามีอะไรพัง จะเปลี่ยนเฉพาะส่วนของตัวที่พัง และบอกว่าต้องทำอะไร:
 
-![Weekly Usage ที่เรนเดอร์ด้วยโค้ดจริงของโปรเจกต์จากข้อมูลสมมติ](docs/previews/history-example.png)
-
-**ข้อมูลสมมติ เรนเดอร์ด้วย renderer จริงของโปรเจกต์** ไม่ใช่ประวัติบัญชีจริง ตัวอย่างแสดงช่วงข้อมูลขาดหาย เส้นประเชื่อมการ reset ที่ยืนยันด้วย metadata และพื้นที่อนาคตที่เว้นว่าง History แสดงเป็นข้อความส่วนตัวแบบ ephemeral พร้อมปุ่ม `← Previous 7 days` และ `Next 7 days →` ซึ่งไม่ได้รวมอยู่ในรูปกราฟนี้ ขอบเขตวันใช้ **Asia/Bangkok** ส่วนข้อความใน UI และกราฟยังเป็นภาษาอังกฤษ ไม่ว่าคู่มือจะเป็นภาษาใด
-
-## ความสามารถ
-
-- Dashboard แบบ native Discord Components V2 แสดง quota 5 ชั่วโมงและรายสัปดาห์
-- มีตัวเลือก Provider เตรียมไว้สำหรับอนาคต ปัจจุบันเชื่อมต่อเฉพาะ OpenAI Codex
-- Refresh เองได้โดยไม่มีข้อความตอบสำเร็จรบกวน และอัปเดตอัตโนมัติทุก 5 นาที
-- ประวัติ 7 วันแบบ ephemeral ส่วนตัว เรนเดอร์ PNG ขนาด 1920×1080 ในเครื่องด้วยโค้ด deterministic
-- เก็บประวัติใน SQLite แยกตาม provider และบัญชี มี logical retention 90 วัน
-- ตรวจสิทธิ์ผู้ใช้ ช่อง และข้อความเป้าหมายอย่างเจาะจงก่อนรับ interaction
-- Usage adapter เป็น read-only ไม่มี backend สำหรับ reset แลกเครดิต หรือ endpoint ที่ใช้เครดิต reset ใน public package นี้
-- ไม่มีบริการกราฟภายนอก analytics หรือ telemetry
+| สถานะ | สิ่งที่ต้องทำ |
+| --- | --- |
+| `not_installed` | ติดตั้ง CLI หรือตั้ง `CLAUDE_BIN` / `CODEX_BIN` |
+| `not_logged_in` | รัน `codex login` หรือ `claude auth login` ด้วย user ที่รัน service |
+| `unavailable` | ล็อกอินด้วย API key ไม่มีลิมิตแบบ session/weekly ต้องล็อกอินด้วยแพ็กเกจ |
+| `timeout` | เพิ่ม `CLI_TIMEOUT_SECONDS` ระหว่างนั้นจะแสดงค่าเดิมไว้ |
+| `rate_limited` | รอ Claude Code จำกัดความถี่การดึง usage |
+| `parse_failed` / `schema_changed` | อัปเดตโปรเจกต์นี้ เพราะ CLI เปลี่ยนรูปแบบผลลัพธ์ |
+| `cli_error` | ดู `journalctl --user -u ai-usage-dashboard` |
 
 ## สิ่งที่ต้องมี
 
-- Linux หรือระบบอื่นที่รัน Node.js ต่อเนื่องได้
-- Node.js 22.13 ขึ้นไป เพราะต้องใช้ `node:sqlite`
-- คำสั่ง `hermes` ที่ใช้งานได้และเชื่อมบัญชี provider `openai-codex` แล้ว
-- Discord application ที่มี bot
-- ช่องข้อความปกติใน Discord server ไม่ใช่ thread
+- Linux ที่มี systemd (ระบบอื่นใช้ได้ แต่ต้องรันโปรเซสเอง)
+- Node.js 22.13 ขึ้นไป
+- อย่างน้อยหนึ่งตัว:
+  - [Codex CLI](https://github.com/openai/codex) ล็อกอินด้วย ChatGPT (`codex login`)
+  - [Claude Code](https://docs.anthropic.com/en/docs/claude-code) ล็อกอินด้วยแพ็กเกจ Pro, Max, Team หรือ Enterprise (`claude auth login`)
+- Discord webhook: ตั้งค่าช่อง → Integrations → Webhooks → New Webhook → Copy Webhook URL
 
-ตรวจแหล่งข้อมูลก่อนติดตั้ง:
+เช็กก่อนติดตั้งว่าอ่าน usage ได้:
 
 ```bash
-hermes usage --provider openai-codex --json
+node src/cli.js check
 ```
 
-การติดตั้ง Hermes และเชื่อมต่อ provider ดูได้ที่ <https://hermes-agent.nousresearch.com/docs/>
-
-## ตั้งค่า Discord bot
-
-1. สร้าง Discord application และ bot หรือใช้ bot ที่ Hermes เก็บ token ไว้อยู่แล้ว
-2. เชิญ bot เข้า server ด้วย scope `bot`
-3. ให้สิทธิ์ View Channel, Send Messages, Read Message History และ Pin Messages หรือ Manage Messages ในเวอร์ชันที่ใช้สิทธิ์นั้นสำหรับปักหมุด
-4. เว้น **Interactions Endpoint URL** ของ application ให้ว่าง เพราะโปรเจกต์รับ interaction ผ่าน gateway
-5. เปิด Discord Developer Mode แล้วคัดลอก Channel ID และ User ID ของผู้ใช้ทุกคนที่อนุญาตให้กดปุ่ม
-
-Bot ใช้เฉพาะ gateway intent `Guilds` ไม่อ่านข้อความสนทนา
-
 ## ติดตั้ง
+
+รันด้วย user ที่ล็อกอิน `codex` และ `claude` ไว้ ไม่ต้องใช้ root
 
 ```bash
 git clone https://github.com/bkt-cmyk/codex-usage-dashboard.git
 cd codex-usage-dashboard
-npm ci
-cp .env.example .env
-chmod 600 .env
+./install.sh
 ```
 
-แก้ `.env` ในเครื่อง ห้าม commit ไฟล์นี้ และห้ามวาง bot token ในแชต issue หรือ log
+ตัวติดตั้งจะ:
 
-ตัวอย่างขั้นต่ำ ให้แทน placeholder ทั้งสองด้วย Discord ID ตัวเลขของคุณเอง:
+1. เช็ก Node.js และ CLI ทั้งสองตัว
+2. ถาม webhook URL (พิมพ์แล้วไม่แสดงบนจอ) และตรวจด้วยคำขอแบบอ่านอย่างเดียว
+3. ถามก่อนโพสต์ข้อความ dashboard แล้วบันทึก ID
+4. เขียน `.env` ด้วยสิทธิ์ `600`
+5. ติดตั้งและเปิด systemd **user** service ชื่อ `ai-usage-dashboard`
 
-```dotenv
-DASHBOARD_CHANNEL_ID=YOUR_CHANNEL_ID
-DASHBOARD_ALLOWED_USERS=YOUR_USER_ID
-```
+ลองดูก่อนโดยไม่เปลี่ยนอะไรเลย: `./install.sh --dry-run`
 
-ค่าเริ่มต้นอ่าน bot token จาก `$HERMES_HOME/.env` หรือ `$HOME/.hermes/.env` หากใช้ bot แยก ให้ตั้ง `DISCORD_BOT_TOKEN` อย่างปลอดภัยใน `.env` ของ dashboard ห้ามใช้ข้อความ placeholder เป็นค่าจริง
+ตัวเลือกอื่น:
 
-### ตัวแปรตั้งค่า
+| คำสั่ง | ทำอะไร |
+| --- | --- |
+| `./install.sh --repair` | โพสต์ข้อความใหม่ (ถ้าข้อความเดิมถูกลบ) และถาม webhook ใหม่ถ้าอันเดิมใช้ไม่ได้แล้ว |
+| `./install.sh --uninstall` | หยุดและลบ service แล้วถามก่อนลบข้อความหรือ `.env` |
+| `./install.sh --non-interactive --yes` | สำหรับ automation อ่าน `DISCORD_WEBHOOK_URL` จาก environment และอนุญาตให้โพสต์ |
+| `./install.sh --no-service` | ตั้ง `.env` และข้อความอย่างเดียว |
 
-- `DASHBOARD_CHANNEL_ID` — จำเป็น: ID ช่องข้อความปกติใน server
-- `DASHBOARD_ALLOWED_USERS` — จำเป็น: User ID คั่นด้วย comma หรือช่องว่าง หากไม่มีรายชื่อจะไม่อนุญาตโดยปริยาย
-- `DISCORD_BOT_TOKEN` — ไม่บังคับ: token โดยตรง หากไม่ตั้งจะอ่านจากไฟล์ environment ของ Hermes
-- `HERMES_HOME` — ค่าเริ่มต้น `$HOME/.hermes` เปลี่ยนได้เมื่อใช้ Hermes profile อื่น
-- `HERMES_ENV` — ค่าเริ่มต้น `$HERMES_HOME/.env`
-- `HERMES_BIN` — ค่าเริ่มต้นคำสั่ง `hermes` จาก `PATH`
-- `DASHBOARD_STATE_FILE` — ค่าเริ่มต้น `data/state.json`
-- `DASHBOARD_HISTORY_FILE` — ค่าเริ่มต้นอยู่ข้างไฟล์ state
+ถ้าอยากให้ service ทำงานต่อหลัง logout: `sudo loginctl enable-linger $USER`
 
-## ตรวจสอบก่อนสร้างข้อความบน Discord
+## การตั้งค่า
+
+ทุกอย่างอยู่ใน `.env` (ดู [`.env.example`](.env.example)) แก้แล้วสั่ง `systemctl --user restart ai-usage-dashboard`
+
+| ตัวแปร | ค่าเริ่มต้น | ความหมาย |
+| --- | --- | --- |
+| `DISCORD_WEBHOOK_URL` | ต้องมี | webhook ที่ใช้ส่ง ให้ดูแลเหมือนรหัสผ่าน |
+| `DISCORD_MESSAGE_ID` | ตัวติดตั้งตั้งให้ | ข้อความที่จะถูกแก้ทุกรอบ |
+| `DISCORD_THREAD_ID` | ว่าง | ใส่เมื่อ webhook โพสต์ลงเธรดหรือโพสต์ในฟอรัม |
+| `PROVIDERS` | `codex,claude` | อ่าน CLI ตัวไหนบ้าง |
+| `UPDATE_INTERVAL_MINUTES` | `5` | อัปเดตทุกกี่นาที (1 ถึง 60) |
+| `CLI_TIMEOUT_SECONDS` | `30` | เวลาสูงสุดต่อการเรียก CLI หนึ่งครั้ง (5 ถึง 300) |
+| `CODEX_BIN`, `CLAUDE_BIN` | `codex`, `claude` | path เต็มถ้า CLI ไม่อยู่ใน `PATH` ของ service |
+| `DASHBOARD_TITLE` | `AI Usage` | หัวข้อของข้อความ |
+| `LOG_LEVEL` | `info` | `debug`, `info`, `warn` หรือ `error` |
+
+## คำสั่ง
 
 ```bash
-npm test
-hermes --run-module unittest discover -s test -p 'test*adapter.py'
-npm audit --omit=dev
-npm run check
+node src/cli.js check [--json]     # อ่าน usage หนึ่งครั้งแล้วพิมพ์ออกมา ไม่ส่งอะไร
+node src/cli.js preview            # พิมพ์ payload ของ Discord ไม่ส่งอะไร
+node src/cli.js verify-webhook     # ตรวจ webhook ด้วย GET
+node src/cli.js update-once        # อ่านแล้วแก้ข้อความหนึ่งครั้ง
+node src/cli.js run                # สิ่งที่ service รัน: อัปเดตทุก N นาที
+node src/cli.js --help
 ```
 
-`npm run check` ตรวจ usage จริงแบบ read-only รวมถึงการเชื่อมต่อและสิทธิ์ Discord หากอ่าน usage ไม่ได้หรือ bot ปักหมุดไม่ได้ จะจบด้วย exit code ที่ไม่ใช่ศูนย์ แสดงเฉพาะ readiness booleans/counts ที่ตัดข้อมูลละเอียดแล้ว ไม่สร้างหรือแก้ข้อความ Discord และไม่ใช้เครดิต reset
+ใช้ `--config PATH` เพื่ออ่านการตั้งค่าจากไฟล์อื่นแทน `./.env`
 
-## สร้างข้อความ dashboard ครั้งแรก
+exit code ตาม sysexits: `0` ปกติ, `1` มีตัวที่อ่านไม่ได้ (`check`), `64` ใช้คำสั่งผิด, `69` Discord ปฏิเสธ webhook หรือข้อความ, `70` ข้อผิดพลาดภายใน, `78` ตั้งค่าผิด systemd จะไม่รีสตาร์ตเมื่อเจอ `69` หรือ `78` เพราะรีสตาร์ตไปก็แก้ไม่ได้
 
-มีเพียงคำสั่งนี้ที่สร้างและปักหมุดข้อความ Discord:
+## อ่าน usage อย่างไร
 
-```bash
-npm run publish
-```
+**Codex**: เปิด `codex app-server` แล้วถามผ่าน JSON-RPC (`initialize`, `account/read`, `account/rateLimits/read`) คำตอบมีช่อง `primary` และ `secondary` พร้อม `usedPercent`, `windowDurationMins` และ `resetsAt` ชัดเจน จึงไม่ต้องแกะข้อความ และไม่อ่านหรือแสดงอีเมลบัญชี
 
-รันครั้งเดียวหลังตรวจช่องเป้าหมายและสิทธิ์การมองเห็น ระบบจะหยุดก่อนเขียน Discord หาก usage เริ่มต้นหรือสิทธิ์ปักหมุดไม่พร้อม และบันทึก pending publication marker ก่อนส่งเพื่อป้องกันการสร้างซ้ำเมื่อผลลัพธ์ไม่แน่นอน หากถูกขัดจังหวะแล้ว `data/state.json` มี `"publishing": true` ให้ตรวจช่องเป้าหมายว่ามีข้อความ dashboard ของ bot หรือไม่ก่อนทำอย่างอื่น หากมี ให้บันทึกและตรวจสอบ Message ID เพื่อแก้ state ด้วยตนเอง หากไม่มี ให้สำรองแล้วลบเฉพาะไฟล์ state ที่ค้างก่อนลองใหม่ ห้ามลองซ้ำโดยไม่ตรวจ
+**Claude**: รัน `claude auth status` (JSON) แล้วรัน `claude -p "/usage" --output-format json --no-session-persistence --strict-mcp-config` ในโฟลเดอร์ชั่วคราวที่ว่างเปล่า Claude Code ยังไม่มีผลลัพธ์ usage แบบที่เครื่องอ่านได้ จึงแกะข้อความใน `result` แบบยืดหยุ่น โดยหาคำว่า session และ week, เปอร์เซ็นต์ และเวลารีเซ็ต ถ้ารูปแบบเปลี่ยน ส่วนของ Claude จะบอกเอง และ Codex ยังทำงานต่อได้ รัน `node src/cli.js check` เพื่อดูว่าอ่านได้อะไร
 
-การเริ่มระบบปกติจะไม่สร้างข้อความทดแทนอัตโนมัติหากข้อความที่บันทึกไว้หายไป
+CLI ทั้งสองตัวรันใน process group ของตัวเองพร้อมจำกัดเวลา และได้ environment ที่ไม่มีตัวแปร `DISCORD_*` เลย webhook URL จึงไม่หลุดไปถึง CLI
 
-## รัน
+## ความปลอดภัย
 
-```bash
-npm start
-```
+- webhook URL อยู่ใน `.env` (สิทธิ์ `600`) เท่านั้น ไม่ถูกเขียนลง log และไม่ถูกส่งเป็น argument ของคำสั่ง ทุกบรรทัด log ผ่านตัวกรองที่ลบ webhook URL, token, key และอีเมล
+- ส่งด้วย `allowed_mentions: { parse: [] }` และ escape Markdown ทุกข้อความจาก CLI จึงไม่มีอะไร ping ใครได้
+- service รันพร้อม systemd hardening (`NoNewPrivileges`, `ProtectSystem=strict`, `PrivateTmp`, `UMask=0077`) แต่ home ยังเขียนได้ เพราะ CLI ทั้งสองต้องต่ออายุการล็อกอินของตัวเองที่นั่น
+- เมื่อ Discord ตอบ `401`, `403` หรือ `404` โปรเซสจะหยุดแทนการลองซ้ำ เพื่อไม่ให้คำขอที่ผิดสะสมจน Discord แบน IP
 
-สำหรับ Linux ที่ต้องการรันต่อเนื่อง ให้คัดลอกและแก้ตัวอย่าง user service:
-
-```bash
-mkdir -p ~/.config/systemd/user
-cp deploy/codex-usage-dashboard.service ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now codex-usage-dashboard.service
-systemctl --user status codex-usage-dashboard.service
-```
-
-ตัวอย่างสมมติว่า checkout อยู่ที่ `~/codex-usage-dashboard` และเพิ่ม `~/.local/bin` ใน `PATH` แล้ว หากติดตั้ง Node หรือ Hermes ผ่าน nvm ตัวจัดการเวอร์ชันอื่น หรือคนละตำแหน่ง ให้แก้ `WorkingDirectory`, `ExecStart`, `PATH` และ `HERMES_BIN` ตรวจค่าที่ service ใช้ด้วย `systemctl --user show codex-usage-dashboard.service -p Environment -p ExecStart` หากต้องการทำงานหลัง logout ผู้ดูแลระบบอาจต้องเปิด lingering ด้วย `loginctl enable-linger "$USER"`
-
-## ข้อมูลและความเป็นส่วนตัว
-
-- Git ignore `.env`, `data/`, logs, SQLite และภาพ preview ที่สร้างในพื้นที่ข้อมูลส่วนตัวอยู่แล้ว ส่วนรูปตัวอย่างที่ตั้งใจเผยแพร่ใน `docs/previews/` จะอยู่ใน repo
-- State, usage ล่าสุด และประวัติถูกเขียนด้วยสิทธิ์ส่วนตัวภายใต้ umask ของ process
-- ประวัติเก็บ effective-account fingerprint แบบ opaque, timestamps, reset anchors และเปอร์เซ็นต์ usage รายสัปดาห์ดิบ ไม่เก็บ token หรือ account ID
-- History เป็น ephemeral และผูกกับผู้ขอ provider บัญชี ช่อง และ reply ที่เจาะจง
-- ใครเห็น dashboard หลักขึ้นกับสิทธิ์ช่อง Discord การจำกัดคนกดปุ่ม **ไม่ได้ทำให้ช่องสาธารณะกลายเป็นส่วนตัว**
-- SQLite retention เป็นการลบเชิงตรรกะ ไม่รับประกัน secure erasure
-
-## ข้อกำหนดด้านความปลอดภัย
-
-- อ่าน usage ด้วยการ resolve credentials แบบ `read_only=True` และ `refresh_if_expiring=False`
-- Refresh, startup, check และ history ไม่เรียก endpoint สำหรับ reset หรือแลกเครดิต
-- Adapter ส่งออกเฉพาะ normalized document ไม่ส่ง raw provider response, credentials หรือ identities
-- Public package ไม่รวม backend manual reset ที่ไม่ได้ใช้งานใน deployment เดิม
-- ปิด allowed mentions และตัดรายละเอียดอ่อนไหวจากข้อความ error ใน log
-
-## พัฒนาและทดสอบ
+## พัฒนา
 
 ```bash
 npm ci
-npm test
-hermes --run-module unittest discover -s test -p 'test*adapter.py'
-npm audit --omit=dev
+npm test            # node --test
+npm run coverage    # ล้มถ้า coverage บรรทัดต่ำกว่า 90%
+npm run lint        # ESLint
+npm run lint:sh     # ShellCheck กับ install.sh
 ```
 
-Node tests ใช้ฐานข้อมูลชั่วคราวแยกและ mock Discord ส่วน Python adapter tests mock การเข้าถึงเครือข่ายและ credentials ไม่มี test ใดสร้างข้อความ Discord หรือขอ reset จริง
-
-## ข้อจำกัดและการจัดการ service
-
-- เชื่อม usage ได้เฉพาะ OpenAI Codex ตัวเลือก Claude และ Gemini เป็น Coming soon ยังใช้งานไม่ได้
-- History แสดงช่วง 7 วันปฏิทินตาม Asia/Bangkok ไม่ใช่เขตเวลาของผู้เปิดดู
-- ติดตั้งใหม่จะยังไม่มีประวัติ ระบบไม่เติมข้อมูลสมมติย้อนหลังลงประวัติจริง
-- API ภายในของ Hermes ที่ adapter ใช้อาจเปลี่ยนได้ ให้รัน read-only check หลังอัปเดต Hermes โปรเจกต์นี้ไม่แก้หรือรีสตาร์ต Hermes gateway
-- ไม่มี GitHub Actions workflow ให้รัน local tests ตามคู่มือนี้
-
-```bash
-systemctl --user stop codex-usage-dashboard.service
-systemctl --user start codex-usage-dashboard.service
-systemctl --user restart codex-usage-dashboard.service
-systemctl --user status codex-usage-dashboard.service --no-pager
-journalctl --user -u codex-usage-dashboard.service -f
-```
-
-สิทธิ์อ่าน journal ขึ้นกับเครื่อง หลังแก้ config ให้รีสตาร์ตเฉพาะ dashboard นี้ อย่าเปลี่ยน channel โดยยังใช้ state ของช่องอื่น และให้มีเพียง instance เดียวต่อ state file
+เทสใช้ `codex` และ `claude` ปลอม (`test/fixtures/bin`) กับเซิร์ฟเวอร์ Discord ปลอมในเครื่อง ไม่ต้องใช้บัญชีจริงและไม่ส่งอะไรออกไปไหน
 
 ## License
 
-MIT — ดู [LICENSE](LICENSE)
+[MIT](LICENSE)
