@@ -1,0 +1,46 @@
+#!/usr/bin/env node
+// Fake `claude` for tests. FAKE_CLAUDE_MODE picks the behaviour.
+import { readFileSync } from 'node:fs';
+
+const mode = process.env.FAKE_CLAUDE_MODE ?? 'ok';
+const args = process.argv.slice(2);
+const out = s => process.stdout.write(s);
+
+const SAMPLE = [
+  'Current session: 8% used · resets 2:30pm (UTC)',
+  'Current week (all models): 85% used · resets Jan 5, 9am (UTC)',
+  'Current week (Sonnet only): 12% used · resets Jan 5, 9am (UTC)',
+].join('\n');
+
+if (args[0] === '--version') {
+  out('2.1.352 (Claude Code)\n');
+} else if (args[0] === 'auth' && args[1] === 'status') {
+  if (mode === 'not_logged_in') { out(JSON.stringify({ loggedIn: false, authMethod: 'none' })); process.exit(1); }
+  else if (mode === 'api_key') out(JSON.stringify({ loggedIn: true, authMethod: 'api_key' }));
+  else if (mode === 'auth_garbage') out('Logged in\n');
+  else out(JSON.stringify({ loggedIn: true, authMethod: 'claude.ai', subscriptionType: 'max' }));
+} else if (args[0] === '-p' && args[1] === '/usage') {
+  if (process.env.FAKE_CLAUDE_CWD_FILE) {
+    // Lets a test check that the CLI ran in an empty temporary directory.
+    process.stderr.write(`cwd=${process.cwd()}\n`);
+  }
+  const envelope = result => out(`${JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result, local_command: 'usage' })}\n`);
+  switch (mode) {
+    case 'hang': setInterval(() => {}, 1000); break;
+    case 'crash': process.stderr.write('Segmentation fault\n'); process.exit(139); break;
+    case 'no_json': out('Usage: nothing to see\n'); break;
+    case 'no_json_fail': process.stderr.write('boom\n'); process.exit(3); break;
+    case 'no_result': out(`${JSON.stringify({ type: 'result', subtype: 'success', is_error: false })}\n`); break;
+    case 'error_login': out(`${JSON.stringify({ type: 'result', subtype: 'success', is_error: true, result: 'Not logged in · Please run /login' })}\n`); break;
+    case 'error_other': out(`${JSON.stringify({ type: 'result', subtype: 'error_during_execution', is_error: true, result: 'Something failed' })}\n`); break;
+    case 'cost_only': envelope('Estimated cost: $0.0000\nTotal duration (API): 0s'); break;
+    case 'garbage': envelope('🤷 nothing here'); break;
+    case 'rate_limited': envelope('Usage data is rate limited until 3:14am'); break;
+    case 'file': envelope(readFileSync(process.env.FAKE_CLAUDE_FILE, 'utf8')); break;
+    case 'noisy': out('warning: something\n'); envelope(SAMPLE); break;
+    default: envelope(SAMPLE);
+  }
+} else {
+  process.stderr.write(`fake claude: unexpected args ${args.join(' ')}\n`);
+  process.exit(2);
+}

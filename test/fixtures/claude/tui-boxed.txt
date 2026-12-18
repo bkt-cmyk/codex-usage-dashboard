@@ -1,0 +1,15 @@
+[1m╭──────────────────────────────────────╮[0m
+│ Settings: Status  Config  Usage       │
+│                                      │
+│ Current session                      │
+│ ████▌                     9% used    │
+│ Resets 2:29pm (America/Los_Angeles)  │
+│                                      │
+│ Current week (all models)            │
+│ ██████████████████        62% used   │
+│ Resets Aug 26, 7:59pm (America/Los_Angeles) │
+│                                      │
+│ Current week (Sonnet only)           │
+│ █                          3% used   │
+│ Resets Aug 26, 7:59pm (America/Los_Angeles) │
+╰──────────────────────────────────────╯

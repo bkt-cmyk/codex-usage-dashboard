@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+// Fake `codex` for tests. FAKE_CODEX_MODE picks the behaviour.
+import { createInterface } from 'node:readline';
+
+const mode = process.env.FAKE_CODEX_MODE ?? 'ok';
+const args = process.argv.slice(2);
+const now = Math.floor(Date.now() / 1000);
+
+if (args[0] === '--version') {
+  if (mode === 'version_hang') setInterval(() => {}, 1000);
+  else process.stdout.write('codex-cli 0.179.0\n');
+} else if (args[0] === 'app-server') {
+  if (mode === 'crash') {
+    process.stderr.write('panic: something broke\n');
+    process.exit(101);
+  }
+  const send = obj => process.stdout.write(`${JSON.stringify(obj)}\n`);
+  const window = (used, mins, inSecs) => ({ usedPercent: used, windowDurationMins: mins, resetsAt: now + inSecs });
+  const snapshot = {
+    limitId: 'codex', limitName: null, normalModelSlug: null,
+    primary: window(23.456, 300, 3600), secondary: window(61, 10080, 86400 * 3),
+    credits: null, individualLimit: null, spendControlReached: null, planType: 'pro', rateLimitReachedType: null,
+  };
+  const rl = createInterface({ input: process.stdin });
+  rl.on('line', line => {
+    const msg = JSON.parse(line);
+    if (msg.id === undefined) return;
+    if (mode === 'hang') return;
+    if (mode === 'garbage') { process.stdout.write('not json at all\n{"id":"other"}\n'); }
+    switch (msg.method) {
+      case 'initialize':
+        send({ id: msg.id, result: { userAgent: 'codex_cli_rs/0.179.0' } });
+        send({ method: 'some/notification', params: {} });
+        break;
+      case 'account/read':
+        if (mode === 'not_logged_in') send({ id: msg.id, result: { account: null, userId: null, requiresOpenaiAuth: true } });
+        else if (mode === 'api_key') send({ id: msg.id, result: { account: { type: 'apiKey' }, requiresOpenaiAuth: false } });
+        else send({ id: msg.id, result: { account: { type: 'chatgpt', email: 'person@example.com', planType: 'plus' }, requiresOpenaiAuth: true } });
+        break;
+      case 'account/rateLimits/read':
+        if (mode === 'rpc_auth') send({ id: msg.id, error: { code: -32600, message: 'codex account authentication required to read rate limits' } });
+        else if (mode === 'method_missing') send({ id: msg.id, error: { code: -32601, message: 'method not found' } });
+        else if (mode === 'usage_unavailable') send({ id: msg.id, error: { code: -32000, message: 'failed', data: { reason: 'usageUnavailable' } } });
+        else if (mode === 'other_error') send({ id: msg.id, error: { code: -32000, message: 'backend exploded' } });
+        else if (mode === 'empty') send({ id: msg.id, result: { rateLimits: { ...snapshot, primary: null, secondary: null } } });
+        else if (mode === 'no_durations') send({ id: msg.id, result: { rateLimits: { ...snapshot, primary: { usedPercent: 5, windowDurationMins: null, resetsAt: null }, secondary: { usedPercent: 50, windowDurationMins: null, resetsAt: now + 100 } } } });
+        else if (mode === 'odd_windows') send({ id: msg.id, result: { rateLimits: { ...snapshot, primary: window(1, 1440, 10), secondary: null } } });
+        else if (mode === 'reached') send({ id: msg.id, result: { ordinaryUsageAllowed: false, rateLimits: { ...snapshot, primary: window(100, 300, 600), rateLimitReachedType: 'rate_limit_reached' } } });
+        else if (mode === 'by_id') send({ id: msg.id, result: { rateLimits: { ...snapshot, primary: window(99, 300, 1) }, rateLimitsByLimitId: { codex: snapshot } } });
+        else send({ id: msg.id, result: { ordinaryUsageAllowed: true, rateLimits: snapshot, rateLimitsByLimitId: null } });
+        break;
+      default:
+        send({ id: msg.id, error: { code: -32601, message: `unknown method ${msg.method}` } });
+    }
+  });
+} else {
+  process.stderr.write(`fake codex: unexpected args ${args.join(' ')}\n`);
+  process.exit(2);
+}
