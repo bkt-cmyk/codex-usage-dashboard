@@ -40,7 +40,7 @@ function failFromRun(run, what, cliVersion) {
 }
 
 /**
- * @param {{ bin?: string, timeoutMs?: number, now?: () => number, env?: NodeJS.ProcessEnv, signal?: AbortSignal }} [opts]
+ * @param {{ bin?: string, timeoutMs?: number, now?: () => number, env?: NodeJS.ProcessEnv, signal?: AbortSignal, tmpDir?: string }} [opts]
  * @returns {Promise<import('./result.js').ProviderResult>}
  */
 export async function readClaudeUsage(opts = {}) {
@@ -51,7 +51,7 @@ export async function readClaudeUsage(opts = {}) {
   let cliVersion = null;
   let dir;
   try {
-    dir = await mkdtemp(join(tmpdir(), 'usage-dashboard-claude-'));
+    dir = await mkdtemp(join(opts.tmpDir ?? tmpdir(), 'usage-dashboard-claude-'));
     const run = (args, what) => runCommand(bin, args, { timeoutMs, cwd: dir, env, signal: opts.signal }).then(r => {
       const failure = failFromRun(r, what, cliVersion);
       if (failure) throw failure;

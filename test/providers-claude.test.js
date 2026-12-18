@@ -84,9 +84,10 @@ test('claude: non-executable binary', async () => {
 });
 
 test('claude: runs in a temporary folder and removes it', async () => {
-  const before = readdirSync(tmpdir()).filter(n => n.startsWith('usage-dashboard-claude-')).length;
-  await read('ok');
-  await read('crash');
-  const after = readdirSync(tmpdir()).filter(n => n.startsWith('usage-dashboard-claude-')).length;
-  assert.equal(after, before);
+  // A private parent folder, because other test files read Claude at the same time.
+  const parent = mkdtempSync(join(tmpdir(), 'claude-tmp-'));
+  const r = await read('ok', { tmpDir: parent }, { FAKE_CLAUDE_CWD_FILE: '1' });
+  assert.equal(r.ok, true, r.message);
+  await read('crash', { tmpDir: parent });
+  assert.deepEqual(readdirSync(parent), []);
 });
